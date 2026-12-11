@@ -1,0 +1,61 @@
+#!/bin/bash
+# Syncs Casks/clangnotch.rb with the latest stable release of Clang-error/clangnotch.
+# Pass --push to commit, audit, and push after updating.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+cask="Casks/clangnotch.rb"
+repo="Clang-error/clangnotch"
+
+release_json=$(gh release view --repo "$repo" --json tagName,assets)
+latest_version=$(python3 -c '
+import json, sys
+data = json.loads(sys.stdin.read())
+tag = data["tagName"].lstrip("v")
+assets = data.get("assets", [])
+dmg = next((a for a in assets if a.get("name") == "ClangNotch.dmg"), None)
+if not dmg:
+    sys.exit("ClangNotch.dmg not found on latest release " + data["tagName"])
+digest = dmg.get("digest") or ""
+sha = digest.split("sha256:")[-1] if digest.startswith("sha256:") else ""
+print(tag)
+print(sha)
+' <<<"$release_json" | { IFS= read -r v; IFS= read -r s; echo "$v|$s"; })
+
+version="${latest_version%%|*}"
+sha="${latest_version#*|}"
+
+if [ -z "$sha" ]; then
+    tmp_dmg=$(mktemp -t clangnotch-dmg)
+    trap 'rm -f "$tmp_dmg"' EXIT
+    curl -fsSL "https://github.com/$repo/releases/download/v${version}/ClangNotch.dmg" -o "$tmp_dmg"
+    sha=$(shasum -a 256 "$tmp_dmg" | awk '{print $1}')
+fi
+
+current_version=$(sed -n 's/^  version "\(.*\)"/\1/p' "$cask" | head -1)
+current_sha=$(sed -n 's/^  sha256 "\(.*\)"/\1/p' "$cask" | head -1)
+
+if [ "$current_version" = "$version" ] && [ "$current_sha" = "$sha" ]; then
+    echo "Already up to date at $version ($sha)."
+    exit 0
+fi
+
+python3 - "$cask" "$version" "$sha" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+version, sha = sys.argv[2], sys.argv[3]
+text = path.read_text()
+text = re.sub(r'^  version ".*"$', f'  version "{version}"', text, count=1, flags=re.M)
+text = re.sub(r'^  sha256 ".*"$', f'  sha256 "{sha}"', text, count=1, flags=re.M)
+path.write_text(text)
+PY
+
+echo "Updated $cask: $current_version -> $version ($sha)"
+git diff -- "$cask"
+
+if [ "${1:-}" = "--push" ]; then
+    brew audit --cask --strict "$cask"
+    git add "$cask"
+    git commit -m "Update clangnotch to $version"
+    git push origin main
+fi
