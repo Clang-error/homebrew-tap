@@ -8,6 +8,13 @@ Homebrew cask formula for [ClangNotch](https://github.com/Clang-error/clangnotch
 brew install --cask clang-error/tap/clangnotch
 ```
 
+If Homebrew 7+ asks you to trust the tap first:
+
+```bash
+brew trust clang-error/tap
+brew install --cask clang-error/tap/clangnotch
+```
+
 ## Upgrade
 
 ```bash
