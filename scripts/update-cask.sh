@@ -54,8 +54,13 @@ echo "Updated $cask: $current_version -> $version ($sha)"
 git diff -- "$cask"
 
 if [ "${1:-}" = "--push" ]; then
-    brew audit --cask --strict "$cask"
+    ruby -c "$cask" >/dev/null
     git add "$cask"
     git commit -m "Update clangnotch to $version"
     git push origin main
+    taps=$(brew tap)
+    if [[ "$taps" == *"clang-error/tap"* ]]; then
+        brew update >/dev/null
+        brew audit --cask --strict --online clang-error/tap/clangnotch
+    fi
 fi
