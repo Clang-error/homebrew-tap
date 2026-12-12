@@ -1,13 +1,28 @@
 #!/bin/bash
-# Syncs Casks/clangnotch.rb with the latest stable release of Clang-error/clangnotch.
-# Pass --push to commit, audit, and push after updating.
+# Syncs Casks/clangnotch.rb with a stable release of Clang-error/clangnotch.
+#   update-cask.sh [VERSION] [--push]
+# VERSION (e.g. 2.1.0) picks that release, which must be the latest; without it, the latest.
+# --push commits, audits, and pushes after updating.
 set -euo pipefail
+
+want="" push=0
+for arg in "$@"; do
+    case "$arg" in
+        --push) push=1 ;;
+        *) want="${arg#v}" ;;
+    esac
+done
 
 cd "$(dirname "$0")/.."
 cask="Casks/clangnotch.rb"
 repo="Clang-error/clangnotch"
 
 release_json=$(gh release view --repo "$repo" --json tagName,assets)
+latest_tag=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["tagName"].lstrip("v"))' <<<"$release_json")
+if [ -n "$want" ] && [ "$want" != "$latest_tag" ]; then
+    echo "v$want is not the latest stable release (latest: v$latest_tag)." >&2
+    exit 1
+fi
 latest_version=$(python3 -c '
 import json, sys
 data = json.loads(sys.stdin.read())
@@ -53,7 +68,7 @@ PY
 echo "Updated $cask: $current_version -> $version ($sha)"
 git diff -- "$cask"
 
-if [ "${1:-}" = "--push" ]; then
+if [ "$push" = 1 ]; then
     ruby -c "$cask" >/dev/null
     git add "$cask"
     git commit -m "Update clangnotch to $version"
