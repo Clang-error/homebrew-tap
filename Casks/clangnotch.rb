@@ -1,6 +1,6 @@
 cask "clangnotch" do
-  version "2.1.0"
-  sha256 "87bc2e8524894ef5cc79cb647729c95cf5d1ffa7cbeddb79bb8bc67307936937"
+  version "2.2.0"
+  sha256 "9cc31cf3a1389aea328ac6f164f7b3bcd11662fe14e65328695eda4d9a76e926"
 
   url "https://github.com/Clang-error/clangnotch/releases/download/v#{version}/ClangNotch.dmg"
   name "ClangNotch"
